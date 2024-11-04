@@ -140,6 +140,7 @@ enum WLNPI_CMD_LIST {
 
 	WLNPI_CMD_SET_STA_WFA_PARA = 62,
 	WLNPI_CMD_GET_STA_WFA_PARA = 63,
+	WLNPI_CMD_DOWNLOAD_WAVE_DATA = 158,
 	WLNPI_CMD_SET_CCA_PARAM = 198,
 	WLNPI_CMD_SET_RAND_MAC_FLAG = 199,
 	WLNPI_CMD_SET_COUNTRY = 200,
@@ -215,7 +216,16 @@ struct power_backoff {
 	char power_bo_value;
 };
 
+struct wlnpi_wave_hdr_t {
+	unsigned short sec_len; /* section len, unit:byte */
+	unsigned char sec_seq;  /* section sequence */
+	unsigned char last_sec; /* 0:not last section; 1:last section */
+	unsigned char type;     /* 0:11b 2M short; 1:11n 20M mcs0 short; 2:11n 40M */
+	unsigned char reserved;
+};
+
 extern wlnpi_t g_wlnpi;
 extern struct wlnpi_cmd_t *match_cmd_table(char *name);
-
+int nl_send_recv_msg(wlnpi_t *wlnpi, unsigned char *s_buf, unsigned short s_len,
+		     unsigned char *r_buf, unsigned int *r_len);
 #endif
