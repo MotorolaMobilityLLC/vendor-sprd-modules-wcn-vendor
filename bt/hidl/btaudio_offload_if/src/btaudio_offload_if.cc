@@ -33,6 +33,7 @@
 #include <android-base/stringprintf.h>
 #include <android/binder_manager.h>
 #include <aidl/android/hardware/bluetooth/audio/SessionType.h>
+#include <cutils/properties.h>
 
 using aidl_SbcChannelMode = ::aidl::android::hardware::bluetooth::audio::SbcChannelMode;
 using aidl_SbcAllocMethod = ::aidl::android::hardware::bluetooth::audio::SbcAllocMethod;
@@ -63,6 +64,7 @@ BluetoothStreamState state_ = BluetoothStreamState::DISABLED;
 
 // The maximum time to wait in std::condition_variable::wait_for()
 constexpr unsigned int kMaxWaitingTimeMs = 4500;
+constexpr unsigned int KMaxGetCofigNum = 4;
 
 //mutable std::mutex cv_mutex_;
 std::mutex cv_mutex_;
@@ -159,6 +161,14 @@ void ControlResultHandler(const BluetoothAudioStatus& status) {
   internal_cv_.notify_all();
 }
 
+static bool is_supported_a2dp_offload()
+{
+  if (property_get_bool("ro.bluetooth.a2dp_offload.supported", false) &&
+      !property_get_bool("persist.bluetooth.a2dp_offload.disabled", false))
+     return true;
+  return false;
+}
+
 void SessionChangedHandler(void) {
   std::unique_lock<std::mutex> port_lock(cv_mutex_);
   BluetoothStreamState previous_state = state_;
@@ -231,6 +241,19 @@ char* audio_get_codec_config(uint8_t *multicast_status, uint8_t *num_dev, enc_co
   {
     if( multicast_status != nullptr && num_dev != nullptr && codec_type != nullptr)
     {
+      int get_cofig_num = 0;
+      while (is_supported_a2dp_offload() && (get_cofig_num < KMaxGetCofigNum)) {
+        AudioConfiguration codec_info_temp = session_ptr->GetAudioConfig();
+        CodecConfiguration a2dp_codec_cfg_temp = codec_info_temp.get<AudioConfiguration::a2dpConfig>();
+        if (a2dp_codec_cfg_temp.codecType == CodecType::UNKNOWN) {
+          LOG(INFO) << __func__ << "a2dp_codec_cfg.codecType is null";
+          ++get_cofig_num;
+          usleep(50*1000);
+        } else {
+          break;
+        }
+      }
+
       AudioConfiguration codec_info = session_ptr->GetAudioConfig();
 
       CodecConfiguration sbc_codec_cfg = codec_info.get<AudioConfiguration::a2dpConfig>();
